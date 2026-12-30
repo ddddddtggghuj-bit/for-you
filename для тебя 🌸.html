@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>для тебя 🌸</title>
+<meta name="claude:search" content="Анимация: вращающийся розовый цветок из слов «для тебя», который распускается на чёрном фоне. Открытка-признание с окном кода внизу. Касанием можно крутить цветок.">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{margin:0;height:100%;background:#000}
+body{display:flex;flex-direction:column;font-family:ui-monospace,Menlo,Consolas,monospace;color:#ddd;overflow:hidden}
+h1{font:300 20px system-ui,sans-serif;text-align:center;margin:24px 0 0;min-height:26px}
+canvas{flex:1;min-height:0;width:100%;touch-action:none}
+pre{margin:0 14px 14px;padding:12px;background:#0d0e13;border:1px solid #242630;border-radius:14px;font-size:11px;line-height:1.7;height:8.5em;overflow:hidden;color:#c9cbd6}
+</style>
+</head>
+<body>
+<h1 id="t"></h1>
+<canvas id="c" aria-label="Вращающийся цветок из слов «для тебя»"></canvas>
+<pre id="code" aria-hidden="true"></pre>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),TEXT='для*тебя*';
+let W,H;
+function size(){const d=Math.min(devicePixelRatio||1,2);W=c.clientWidth;H=c.clientHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',size);size();
+// точки лепестков: [кол-во, длина, начальный наклон, открытый наклон]
+const pts=[];
+[[5,.45,.05,.35],[6,.66,.1,.65],[7,.85,.15,.95],[8,1,.2,1.25]].forEach(([k,len,t0,t1],l)=>{
+  for(let i=0;i<k;i++)for(let a=1;a<=22;a++)for(let b=-9;b<=9;b++)
+    pts.push({phi:2*Math.PI*i/k+l*.45,u:a/22,v:b/9,len,t0,t1});
+});
+let rot=0,drag=null,start=null;
+c.onpointerdown=e=>{drag=e.clientX;c.setPointerCapture(e.pointerId)};
+c.onpointermove=e=>{if(drag!==null){rot+=(e.clientX-drag)*.01;drag=e.clientX}};
+c.onpointerup=c.onpointercancel=()=>drag=null;
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function frame(now){
+  start??=now;const t=(now-start)/1000;
+  const p=calm?1:Math.min(1,t/5),bloom=p*p*(3-2*p);
+  if(!calm&&drag===null)rot+=.008;
+  const S=Math.min(W,H)*.46,cell=Math.max(4,S/34),grid=new Map();
+  const tilt=.85,ct=Math.cos(tilt),st=Math.sin(tilt);
+  for(const q of pts){
+    const tl=q.t0+(q.t1-q.t0)*bloom;
+    const a=tl+.35*q.u*q.u*bloom-.25*(1-bloom)*q.u;
+    const r=q.len*q.u*Math.sin(a);
+    const w=q.len*.48*Math.pow(Math.sin(Math.PI*Math.min(q.u*.85+.05,1)),.75)*q.v;
+    let y=q.len*q.u*Math.cos(a)+.14*q.v*q.v*q.u;
+    const f=q.phi+rot;
+    const X=r*Math.cos(f)-w*Math.sin(f),Z=r*Math.sin(f)+w*Math.cos(f);
+    const Y=y*ct-Z*st,D=y*st+Z*ct;
+    const gx=Math.round((W/2+X*S)/cell),gy=Math.round((H*.62-Y*S)/(cell*1.25));
+    const key=gx+','+gy,old=grid.get(key);
+    if(!old||D>old.D)grid.set(key,{gx,gy,D,q});
+  }
+  x.clearRect(0,0,W,H);
+  x.font=`bold ${cell*1.5}px ui-monospace,Menlo,monospace`;x.textAlign='center';
+  for(const {gx,gy,D,q} of grid.values()){
+    const edge=Math.max(Math.abs(q.v),q.u)**4;
+    const light=Math.min(1,Math.max(0,.25+D*.35+edge*.55));
+    x.fillStyle=`hsl(336 ${95-light*45}% ${22+light*68}%)`;
+    const n=TEXT.length,ch=TEXT[((gx+gy*3)%n+n)%n];
+    x.fillText(ch,gx*cell,gy*cell*1.25);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+const title='для тебя:',h=document.getElementById('t');let n=0;
+const type=setInterval(()=>{h.textContent=title.slice(0,++n);if(n>=title.length)clearInterval(type)},180);
+const lines=['def bloom(layer, i, u):','    k, length = LAYERS[layer]','    phi = 2 * pi * i / k + layer * 0.45','    tilt = mix(start, open, ease(t))','    a = tilt + curl(layer) * u * u','    width = length * sin(pi * u) ** 0.75','    return rotate(a, phi, width)','','while True:','    render(screen, "для тебя")'];
+const pre=document.getElementById('code');let s=0;
+const show=()=>{pre.textContent=Array.from({length:5},(_,i)=>lines[(s+i)%lines.length]).join('\n');s++};
+show();if(!calm)setInterval(show,900);
+</script>
+</body>
+</html>
